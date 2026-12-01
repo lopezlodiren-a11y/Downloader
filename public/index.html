@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Download Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+        }
+        h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            text-align: center;
+            background: linear-gradient(90deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        p.subtitle {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 12px 16px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            color: #fff;
+            outline: none;
+            transition: all 0.3s;
+        }
+        input[type="text"]:focus {
+            border-color: #38bdf8;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+        }
+        button {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #0ea5e9, #6366f1);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+        }
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+        .file-list {
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .file-item {
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: fadeIn 0.4s ease-in-out;
+        }
+        .file-info span {
+            display: block;
+            font-size: 14px;
+            color: #e2e8f0;
+        }
+        .file-info small {
+            color: #64748b;
+            font-size: 11px;
+        }
+        .download-btn {
+            background: #10b981;
+            padding: 6px 12px;
+            font-size: 12px;
+            border-radius: 6px;
+            text-decoration: none;
+            color: white;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Cloud Download Manager</h1>
+        <p class="subtitle">I-paste ang iyong Chrome link dito at direktang i-save sa Cloud Database.</p>
+
+        <div class="input-group">
+            <input type="text" id="urlInput" placeholder="https://halimbawa.com/file.zip o link galing sa Chrome...">
+            <button onclick="startDownload()">I-download</button>
+        </div>
+
+        <div id="status" style="text-align: center; font-size: 13px; color: #38bdf8; margin-bottom: 15px;"></div>
+
+        <h3>Mga Naka-save na Files sa Cloud:</h3>
+        <div class="file-list" id="fileList"></div>
+    </div>
+
+    <script>
+        async function fetchFiles() {
+            try {
+                const res = await fetch('/api/files');
+                const files = await res.json();
+                const fileList = document.getElementById('fileList');
+                fileList.innerHTML = '';
+
+                if(files.length === 0) {
+                    fileList.innerHTML = '<p style="text-align:center; color:#64748b; font-size:13px; margin-top:20px;">Wala pang naka-download na file.</p>';
+                    return;
+                }
+
+                files.forEach(file => {
+                    const div = document.createElement('div');
+                    div.className = 'file-item';
+                    div.innerHTML = `
+                        <div class="file-info">
+                            <span>${file.fileName}</span>
+                            <small>${file.status}</small>
+                        </div>
+                        <a href="${file.cloudUrl}" target="_blank" class="download-btn">Kunin sa Cloud</a>
+                    `;
+                    fileList.appendChild(div);
+                });
+            } catch (e) {
+                console.error("Error fetching files", e);
+            }
+        }
+
+        async function startDownload() {
+            const urlInput = document.getElementById('urlInput');
+            const status = document.getElementById('status');
+            const url = urlInput.value.trim();
+
+            if (!url) {
+                alert('Mangyaring maglagay ng valid URL link.');
+                return;
+            }
+
+            status.innerText = 'Nagda-download at nag-a-upload sa cloud storage... Sandali lamang.';
+
+            try {
+                const res = await fetch('/api/download', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    status.innerText = ' this is safe Cloud Database!';
+                    urlInput.value = '';
+                    fetchFiles();
+                } else {
+                    status.innerText = ' error: ' + data.error;
+                }
+            } catch (err) {
+                status.innerText = 'server is not running.';
+            }
+        }
+
+        fetchFiles();
+    </script>
+</body>
+</html>
